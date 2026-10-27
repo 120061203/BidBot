@@ -1,0 +1,112 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>BidBot 歷史資料瀏覽</title>
+  <style>
+    body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Arial, 'Noto Sans TC', 'PingFang TC', 'Microsoft JhengHei', sans-serif; margin: 24px; }
+    h1 { font-size: 20px; }
+    .grid { display: grid; grid-template-columns: 1fr 2fr; gap: 24px; }
+    .card { border: 1px solid #e5e7eb; border-radius: 8px; padding: 16px; }
+    ul { list-style: none; padding: 0; margin: 0; }
+    li { padding: 8px 6px; border-bottom: 1px solid #f1f5f9; cursor: pointer; }
+    li:hover { background: #f8fafc; }
+    .muted { color: #64748b; font-size: 12px; }
+    .item { padding: 10px 0; border-bottom: 1px dashed #e2e8f0; }
+    .title { font-weight: 600; }
+    .meta { color: #64748b; font-size: 12px; }
+    .link { color: #2563eb; text-decoration: none; }
+    .link:hover { text-decoration: underline; }
+    .controls { margin-bottom: 12px; }
+    input[type="date"] { padding: 6px 8px; }
+  </style>
+  <script>
+    async function fetchJson(url) {
+      const res = await fetch(url);
+      if (!res.ok) throw new Error('HTTP ' + res.status);
+      return await res.json();
+    }
+
+    async function loadHistory() {
+      const data = await fetchJson('/api/history');
+      const list = document.getElementById('history');
+      list.innerHTML = '';
+      (data.history || []).reverse().forEach(entry => {
+        const li = document.createElement('li');
+        li.textContent = `${entry.date}（${entry.count} 筆）`;
+        li.onclick = () => loadDate(entry.date);
+        list.appendChild(li);
+      });
+    }
+
+    async function loadLatest() {
+      const data = await fetchJson('/api/latest');
+      renderItems(data.items || []);
+      document.getElementById('currentDate').textContent = data.date || '';
+      document.getElementById('count').textContent = data.count || 0;
+    }
+
+    async function loadDate(date) {
+      const data = await fetchJson(`/api/history/${date}`);
+      renderItems(data.items || []);
+      document.getElementById('currentDate').textContent = data.date || '';
+      document.getElementById('count').textContent = data.count || 0;
+    }
+
+    function renderItems(items) {
+      const container = document.getElementById('items');
+      container.innerHTML = '';
+      items.forEach(c => {
+        const div = document.createElement('div');
+        div.className = 'item';
+        const price = c.price ? `價格: ${escapeHtml(c.price)}` : '';
+        const addr = c.address ? `地址: ${escapeHtml(c.address)}` : '';
+        div.innerHTML = `
+          <div class="title">${escapeHtml(c.title || '(無標題)')}</div>
+          <div class="meta">案號: ${escapeHtml(c.case_id || '-')}</div>
+          <div class="meta">法院: ${escapeHtml(c.court || '-')}　日期: ${escapeHtml(c.auction_date || '-')}</div>
+          <div class="meta">${price} ${addr}</div>
+          ${c.link ? `<a class="link" target="_blank" rel="noopener" href="${escapeAttr(c.link)}">連結</a>` : ''}
+        `;
+        container.appendChild(div);
+      });
+    }
+
+    function escapeHtml(s) {
+      return (s || '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;','\'':'&#39;'}[c]));
+    }
+    function escapeAttr(s) {
+      return (s || '').replace(/"/g, '&quot;');
+    }
+
+    async function onDatePick(ev) {
+      const v = ev.target.value;
+      if (v) await loadDate(v);
+    }
+
+    window.addEventListener('DOMContentLoaded', async () => {
+      await Promise.all([loadLatest(), loadHistory()]);
+      document.getElementById('datePick').addEventListener('change', onDatePick);
+    });
+  </script>
+  </head>
+  <body>
+    <h1>BidBot 歷史資料瀏覽</h1>
+    <div class="grid">
+      <div class="card">
+        <div class="controls">
+          <div class="muted">選擇日期查看歷史快照</div>
+          <input id="datePick" type="date" />
+        </div>
+        <ul id="history"></ul>
+      </div>
+      <div class="card">
+        <div class="muted">日期：<span id="currentDate"></span>　筆數：<span id="count"></span></div>
+        <div id="items"></div>
+      </div>
+    </div>
+  </body>
+  </html>
+
+
